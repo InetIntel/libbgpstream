@@ -1,3 +1,9 @@
+libbgpstream2 (2.4.0~gt001) unstable; urgency=medium
+
+  * Add support for End-of-RIB marker elements (Alistair King)
+
+ -- Shane Alcock <shane@alcock.co.nz>  Tue, 7 Jul 2026 12:00:19 +1200
+
 libbgpstream2 (2.3.1~gt001) unstable; urgency=medium
 
   * Fix bug where dataAddedSince parameter was being added to requests for
@@ -16,8 +22,6 @@ libbgpstream2 (2.3.0) unstable; urgency=medium
   * Update ax_pthread.m4.
   * Bring the common submodule up to date.
   * Resource manager: place limit on number of unconfirmed opened elements.
-
- -- Brendon Jones <software@caida.org>  Fri, 09 Feb 2024 18:43:11 +1300
 
 libbgpstream2 (2.2.0) unstable; urgency=medium
 

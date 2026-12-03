@@ -29,8 +29,8 @@ AC_PREREQ([2.68])
 
 # bgpstream package version
 m4_define([PKG_MAJOR_VERSION], [2])
-m4_define([PKG_MID_VERSION],   [3])
-m4_define([PKG_MINOR_VERSION], [1])
+m4_define([PKG_MID_VERSION],   [4])
+m4_define([PKG_MINOR_VERSION], [0])
 
 AC_INIT([libbgpstream], PKG_MAJOR_VERSION.PKG_MID_VERSION.PKG_MINOR_VERSION, [bgpstream-info@caida.org])
 
@@ -101,6 +101,11 @@ AC_TYPE_UINT16_T
 AC_TYPE_UINT32_T
 AC_TYPE_UINT64_T
 AC_TYPE_UINT8_T
+
+# C23 doesn't like some of the code in the patricia submodule
+if test "x$GCC" = "xyes"; then
+  CFLAGS="$CFLAGS -std=gnu17"
+fi
 
 # Checks for library functions.
 AC_FUNC_MALLOC
