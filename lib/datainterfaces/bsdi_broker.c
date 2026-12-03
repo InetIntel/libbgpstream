@@ -61,6 +61,7 @@ enum {
   OPTION_BROKER_URL,
   OPTION_PARAM,
   OPTION_CACHE_DIR,
+  OPTION_HISTORICAL,
 #if WITH_KAFKA
   OPTION_KAFKA_GROUP,
   OPTION_KAFKA_OFFSET,
@@ -89,6 +90,15 @@ static bgpstream_data_interface_option_t options[] = {
     OPTION_CACHE_DIR,                            // internal ID
     "cache-dir",                                 // name
     "Enable local cache at provided directory.", // description
+  },
+  /* Broker Historical */
+  {
+    BGPSTREAM_DATA_INTERFACE_BROKER, // interface ID
+    OPTION_HISTORICAL,               // internal ID
+    "historical",                    // name
+    "Advance the query window by file start time instead of start time + "
+    "duration, so paginated historical queries do not skip files "
+    "(0|1, default: 0)", // description
   },
 #if WITH_KAFKA
   /* Kafka group */
@@ -141,6 +151,10 @@ typedef struct bsdi_broker_state {
   // User-specified location for cache: NULL means cache disabled
   char *cache_dir;
 
+  // Advance current_window_end by initialTime + 1 instead of
+  // initialTime + duration
+  int historical;
+
 #if WITH_KAFKA
   // Kafka group name
   char *kafka_group;
@@ -165,7 +179,8 @@ typedef struct bsdi_broker_state {
   // time of the last response we got from the broker
   uint32_t last_response_time;
 
-  // the max (file_time + duration) that we have seen
+  // the max (file_time + 1) that we have seen if historical is set,
+  // otherwise the max (file_time + duration)
   uint32_t current_window_end;
 
 } bsdi_broker_state_t;
@@ -482,10 +497,20 @@ static int process_json(bsdi_t *di, const char *js, jsmntok_t *root_tok,
 #endif
 
           // do we need to update our current_window_end?
+          // in historical mode use initial_time + 1 instead of
+          // initial_time + duration: collectors have different file durations,
+          // and the latest end time of any file seen so far can be past the
+          // start of files of the next page of the paginated response
+          // and those files would be skipped
           if (transport_type == BGPSTREAM_RESOURCE_TRANSPORT_FILE){
-
-            if(initial_time + duration > STATE->current_window_end) {
-              STATE->current_window_end = (initial_time + duration);
+            if(STATE->historical) {
+              if(initial_time + 1 > STATE->current_window_end) {
+                STATE->current_window_end = (initial_time + 1);
+              }
+            } else {
+              if(initial_time + duration > STATE->current_window_end) {
+                STATE->current_window_end = (initial_time + duration);
+              }
             }
 
             if(STATE->cache_dir != NULL){
@@ -836,6 +861,20 @@ int bsdi_broker_set_option(bsdi_t *di,
     }
     break;
 
+  case OPTION_HISTORICAL:
+    if (strcmp(option_value, "1") == 0 || strcmp(option_value, "true") == 0) {
+      STATE->historical = 1;
+    } else if (strcmp(option_value, "0") == 0 ||
+               strcmp(option_value, "false") == 0) {
+      STATE->historical = 0;
+    } else {
+      bgpstream_log(BGPSTREAM_LOG_ERR,
+                    "Invalid value '%s' for historical option (expecting 0 or 1)",
+                    option_value);
+      return -1;
+    }
+    break;
+
 #if WITH_KAFKA
   case OPTION_KAFKA_GROUP:
     // replaces our current group
@@ -907,7 +946,7 @@ int bsdi_broker_update_resources(bsdi_t *di)
   // we need to set two parameters:
   //  - dataAddedSince ("time" from last response we got)
   //  - minInitialTime (max("initialTime"+"duration") of any file we've ever
-  //  seen)
+  //  seen, or max("initialTime") + 1 if historical is set)
 
 #define BUFLEN 20
   char buf[BUFLEN];
