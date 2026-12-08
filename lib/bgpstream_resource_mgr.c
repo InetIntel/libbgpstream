@@ -111,6 +111,10 @@ struct bgpstream_resource_mgr {
   // the number of stream resources
   int res_stream_cnt;
 
+  // the latest record time we may return before more resources are needed
+  // (UINT32_MAX means no limit)
+  uint32_t max_time;
+
   // borrowed pointer to a filter manager instance
   bgpstream_filter_mgr_t *filter_mgr;
 };
@@ -850,6 +854,7 @@ bgpstream_resource_mgr_create(bgpstream_filter_mgr_t *filter_mgr)
   }
 
   q->filter_mgr = filter_mgr;
+  q->max_time = UINT32_MAX;
 
   return q;
 }
@@ -935,6 +940,12 @@ int bgpstream_resource_mgr_stream_only(bgpstream_resource_mgr_t *q)
   return (q->res_stream_cnt == q->res_cnt);
 }
 
+void bgpstream_resource_mgr_set_max_time(bgpstream_resource_mgr_t *q,
+                                         uint32_t max_time)
+{
+  q->max_time = max_time;
+}
+
 int bgpstream_resource_mgr_get_record(bgpstream_resource_mgr_t *q,
                                       bgpstream_record_t **record)
 {
@@ -970,6 +981,12 @@ int bgpstream_resource_mgr_get_record(bgpstream_resource_mgr_t *q,
     // we shouldn't abort, but instead return EOS and let the caller decide what
     // to do, but for now:
     assert(q->res_open_cnt != 0);
+
+    // resources not given yet may contain records older than the next one
+    // ask for more before going past max_time
+    if (q->head->time > q->max_time) {
+      return 2;
+    }
 
     // we now know that we have open resources to read from, lets do it
     if ((rs = pop_record(q, record)) == BGPSTREAM_READER_STATUS_ERROR) {
