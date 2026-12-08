@@ -383,6 +383,15 @@ int bgpstream_di_mgr_get_next_record(bgpstream_di_mgr_t *di_mgr,
         // an error occurred
         return -1;
       }
+      if (rc == 2) {
+        // the next record is after max_time
+        // get more resources before processing it
+        if (ACTIVE_DI->update_resources(ACTIVE_DI) != 0) {
+          // an error occurred
+          return -1;
+        }
+        continue;
+      }
       if (rc > 0) {
         break;
       }

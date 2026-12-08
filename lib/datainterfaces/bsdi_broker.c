@@ -959,6 +959,8 @@ int bsdi_broker_update_resources(bsdi_t *di)
 
   int success = 0;
 
+  uint32_t prev_window_end = STATE->current_window_end;
+
   if (STATE->last_response_time > 0 &&
       (TIF == NULL || TIF->end_time == BGPSTREAM_FOREVER)) {
     // need to add dataAddedSince
@@ -1025,6 +1027,18 @@ int bsdi_broker_update_resources(bsdi_t *di)
       jsonfile = NULL;
     }
   } while (success == 0);
+
+  if (STATE->historical) {
+    // files in the next response start after the latest initialTime we have
+    // records up to then can be read safely.
+    // an empty response means there are no more remaining files
+    if (STATE->current_window_end == prev_window_end) {
+      bgpstream_resource_mgr_set_max_time(BSDI_GET_RES_MGR(di), UINT32_MAX);
+    } else {
+      bgpstream_resource_mgr_set_max_time(BSDI_GET_RES_MGR(di),
+                                          STATE->current_window_end - 1);
+    }
+  }
 
   // reset the variable params
   *STATE->query_url_end = '\0';

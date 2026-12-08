@@ -81,12 +81,25 @@ int bgpstream_resource_mgr_empty(bgpstream_resource_mgr_t *q);
  */
 int bgpstream_resource_mgr_stream_only(bgpstream_resource_mgr_t *q);
 
+/** Set the latest record time to return before more resources are needed
+ *
+ * @param q             pointer to the queue
+ * @param max_time      latest record time to return (UINT32_MAX for no limit)
+ *
+ * Used by data interfaces that deliver resources in batches, where a later
+ * batch may contain resources with records older than those still in the
+ * queue.
+ */
+void bgpstream_resource_mgr_set_max_time(bgpstream_resource_mgr_t *q,
+                                         uint32_t max_time);
+
 /** Get the next record from the stream
  *
  * @param q             pointer to the queue
  * @param[out] record   set to a borrowed pointer to a record if the return
- *                      code is >0
- * @return >0 if a record was read successfully, 0 if end-of-stream has been
+ *                      code is 1
+ * @return 1 if a record was read successfully, 2 if the next record is after
+ * max_time (more resources are needed), 0 if end-of-stream has been
  * reached, <0 if an error occurred.
  *
  */
