@@ -1,3 +1,13 @@
+libbgpstream2 (2.4.0~gt002) unstable; urgency=medium
+
+  * Add "historical mode" option to broker interface, which is able to
+    better cope with the different update durations when processing
+    large volumes of historical data (especially when the broker's
+    response is paginated).
+  * Add bounds checking when processing AS path segments.
+
+ -- Shane Alcock <shane@alcock.co.nz>  Wed, 9 Dec 2026 14:54:41 +1300
+
 libbgpstream2 (2.4.0~gt001) unstable; urgency=medium
 
   * Add support for End-of-RIB marker elements (Alistair King)
